@@ -18,7 +18,7 @@ from gui.steps.step2_project import Step2Project
 from gui.steps.step3_diagram import Step3Diagram
 from gui.steps.step4_photo import Step4Photo
 from gui.utils.validators import validate_all_data, ValidationError
-from gui.utils.helpers import ProgressDialog, show_error_message, show_info_message, ask_yes_no
+from gui.utils.helpers import ProgressDialog, show_error_message, show_info_message, ask_yes_no, create_save_file_selector
 
 # Import core logic
 import core_logic
@@ -417,12 +417,31 @@ class MainWindow:
                     "Por favor complete todos los pasos antes de generar el reporte."
                 )
                 return
+            
+            # Ask user where to save the report
+            equipment_name = self.data.get('equipment_name', 'reporte')
+            default_filename = f"reporte_termografico_{equipment_name}.pdf"
+            
+            save_path = create_save_file_selector(
+                self.root,
+                default_name=default_filename,
+                file_types=[("Archivos PDF", "*.pdf"), ("Todos los archivos", "*.*")],
+                initial_dir=os.getcwd()
+            )
+            
+            if not save_path:
+                # User cancelled the save dialog
+                return
+                
+            # Store the selected path
+            self.final_report_path = save_path
                 
             # Confirm generation
             if not ask_yes_no(
                 self.root,
                 "Generar Reporte",
-                "¿Está seguro que desea generar el reporte termográfico con los datos ingresados?"
+                f"¿Está seguro que desea generar el reporte termográfico?\n\n"
+                f"El archivo se guardará en:\n{save_path}"
             ):
                 return
                 
@@ -479,8 +498,8 @@ class MainWindow:
             self.data.get('diagram_path') if not self.data.get('skip_diagram', False) else None
         )
         
-        # Generate final report
-        self.final_report_path = f"reporte_termografico_{self.data['equipment_name']}.pdf"
+        # Use the user-selected path for the final report
+        # (self.final_report_path was set in generate_report method)
         
         core_logic.unir_pdfs_con_pagina4(
             portada_temp,
@@ -555,15 +574,21 @@ class MainWindow:
         """Handle successful report generation"""
         progress.close()
         
+        # Get the directory and filename separately for better display
+        report_dir = os.path.dirname(self.final_report_path)
+        report_name = os.path.basename(self.final_report_path)
+        
         show_info_message(
             self.root,
-            "Reporte Generado",
-            f"El reporte se ha generado exitosamente:\n\n{self.final_report_path}\n\n"
-            "¿Desea abrir el archivo ahora?"
+            "✅ Reporte Generado Exitosamente",
+            f"El reporte termográfico se ha generado correctamente:\n\n"
+            f"📁 Carpeta: {report_dir}\n"
+            f"📄 Archivo: {report_name}\n\n"
+            f"Ruta completa:\n{self.final_report_path}"
         )
         
         # Ask if user wants to open the file
-        if ask_yes_no(self.root, "Abrir Reporte", "¿Desea abrir el reporte generado?"):
+        if ask_yes_no(self.root, "Abrir Reporte", "¿Desea abrir el reporte generado ahora?"):
             try:
                 os.startfile(self.final_report_path)
             except Exception as e:

@@ -32,6 +32,37 @@ def create_file_selector(parent, file_types, initial_dir=None):
         return ""
 
 
+def create_save_file_selector(parent, default_name="", file_types=None, initial_dir=None):
+    """
+    Create a save file selection dialog
+    
+    Args:
+        parent: Parent widget
+        default_name (str): Default filename
+        file_types (list): List of tuples (description, extension)
+        initial_dir (str): Initial directory to open
+        
+    Returns:
+        str: Selected file path or empty string
+    """
+    if file_types is None:
+        file_types = [("Archivos PDF", "*.pdf"), ("Todos los archivos", "*.*")]
+    
+    try:
+        file_path = filedialog.asksaveasfilename(
+            parent=parent,
+            title="Guardar reporte como",
+            defaultextension=".pdf",
+            filetypes=file_types,
+            initialfile=default_name,  # Cambié de initialfilename a initialfile
+            initialdir=initial_dir or os.getcwd()
+        )
+        return file_path or ""
+    except Exception as e:
+        messagebox.showerror("Error", f"Error al seleccionar destino: {str(e)}")
+        return ""
+
+
 def show_error_message(parent, title, message):
     """
     Show an error message dialog
