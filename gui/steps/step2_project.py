@@ -350,7 +350,7 @@ class Step2Project(tk.Frame):
         )
         
         show_error_message(
-            self,
+            self.winfo_toplevel(),
             "Error de Datos",
             f"No se pudieron cargar los datos de equipos:\n{error_message}"
         )

@@ -132,17 +132,61 @@ class MainWindow:
         self.progress_bar.pack(expand=True, fill='both')
         
     def create_content_area(self):
-        """Create the main content area"""
+        """Create the main content area with scrollbar"""
         # Content frame with border
         content_border = tk.Frame(self.root, bg='#bdc3c7', padx=2, pady=2)
         content_border.grid(row=2, column=0, sticky='nsew', padx=20, pady=(0, 10))
         
-        self.content_frame = tk.Frame(content_border, bg='white')
-        self.content_frame.pack(fill='both', expand=True)
+        # Create canvas and scrollbar for scrollable content
+        canvas = tk.Canvas(content_border, bg='white', highlightthickness=0)
+        scrollbar = ttk.Scrollbar(content_border, orient='vertical', command=canvas.yview)
+        
+        # Configure canvas scrolling
+        canvas.configure(yscrollcommand=scrollbar.set)
+        
+        # Pack canvas and scrollbar
+        canvas.pack(side='left', fill='both', expand=True)
+        scrollbar.pack(side='right', fill='y')
+        
+        # Create the actual content frame inside the canvas
+        self.content_frame = tk.Frame(canvas, bg='white')
+        canvas_window = canvas.create_window((0, 0), window=self.content_frame, anchor='nw')
         
         # Configure content frame grid
         self.content_frame.columnconfigure(0, weight=1)
         self.content_frame.rowconfigure(0, weight=1)
+        
+        # Bind events for proper scrolling behavior
+        def configure_scroll_region(event=None):
+            canvas.configure(scrollregion=canvas.bbox('all'))
+            
+        def configure_canvas_width(event=None):
+            canvas_width = event.width
+            canvas.itemconfig(canvas_window, width=canvas_width)
+            
+        def on_mousewheel(event):
+            canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+            
+        # Bind events
+        self.content_frame.bind('<Configure>', configure_scroll_region)
+        canvas.bind('<Configure>', configure_canvas_width)
+        
+        # Bind mouse wheel to canvas for scrolling
+        canvas.bind('<MouseWheel>', on_mousewheel)
+        
+        # Also bind mouse wheel to the main window when mouse is over content
+        def bind_mousewheel(event):
+            canvas.bind_all('<MouseWheel>', on_mousewheel)
+            
+        def unbind_mousewheel(event):
+            canvas.unbind_all('<MouseWheel>')
+            
+        canvas.bind('<Enter>', bind_mousewheel)
+        canvas.bind('<Leave>', unbind_mousewheel)
+        
+        # Store references
+        self.content_canvas = canvas
+        self.content_scrollbar = scrollbar
         
     def create_navigation(self):
         """Create the navigation buttons"""
@@ -238,9 +282,19 @@ class MainWindow:
             
         # Store step reference
         self.steps[self.current_step] = self.current_step_widget
+        
+        # Update scroll region after widget is packed
+        self.root.after(100, self._update_scroll_region)
             
         # Update navigation buttons
         self.update_navigation_buttons()
+        
+    def _update_scroll_region(self):
+        """Update the scroll region of the canvas"""
+        self.content_frame.update_idletasks()
+        self.content_canvas.configure(scrollregion=self.content_canvas.bbox('all'))
+        # Reset scroll position to top
+        self.content_canvas.yview_moveto(0)
         
     def get_step_title(self):
         """Get the title for the current step"""
@@ -343,7 +397,7 @@ class MainWindow:
                     if validation_msg:
                         message = validation_msg
                         
-                show_error_message(self, "Validación", message)
+                show_error_message(self.root, "Validación", message)
                 return
             
             # Save current step data
@@ -358,7 +412,7 @@ class MainWindow:
             # Final validation
             if not self.is_all_data_valid():
                 show_error_message(
-                    self, 
+                    self.root, 
                     "Datos Incompletos",
                     "Por favor complete todos los pasos antes de generar el reporte."
                 )
@@ -366,7 +420,7 @@ class MainWindow:
                 
             # Confirm generation
             if not ask_yes_no(
-                self,
+                self.root,
                 "Generar Reporte",
                 "¿Está seguro que desea generar el reporte termográfico con los datos ingresados?"
             ):
@@ -398,7 +452,7 @@ class MainWindow:
             
         except Exception as e:
             show_error_message(
-                self,
+                self.root,
                 "Error",
                 f"Error al iniciar la generación del reporte:\n{str(e)}"
             )
@@ -502,19 +556,19 @@ class MainWindow:
         progress.close()
         
         show_info_message(
-            self,
+            self.root,
             "Reporte Generado",
             f"El reporte se ha generado exitosamente:\n\n{self.final_report_path}\n\n"
             "¿Desea abrir el archivo ahora?"
         )
         
         # Ask if user wants to open the file
-        if ask_yes_no(self, "Abrir Reporte", "¿Desea abrir el reporte generado?"):
+        if ask_yes_no(self.root, "Abrir Reporte", "¿Desea abrir el reporte generado?"):
             try:
                 os.startfile(self.final_report_path)
             except Exception as e:
                 show_error_message(
-                    self,
+                    self.root,
                     "Error",
                     f"No se pudo abrir el archivo:\n{str(e)}"
                 )
@@ -524,7 +578,7 @@ class MainWindow:
         progress.close()
         
         show_error_message(
-            self,
+            self.root,
             "Error al Generar Reporte",
             f"Ocurrió un error durante la generación del reporte:\n\n{error_message}"
         )
